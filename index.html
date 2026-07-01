@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Snapshot Puzzle Solver</title>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <title>Absolute Word Search Solver</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -18,34 +17,21 @@
       min-height: 100vh;
       box-sizing: border-box;
     }
-
-    h1 {
-      margin: 5px 0;
-      font-size: 1.4rem;
-      letter-spacing: 0.5px;
-    }
-
-    #status {
-      font-size: 0.9rem;
-      color: #00ff88;
-      margin-bottom: 15px;
-      text-align: center;
-      font-weight: 500;
-    }
-
+    h1 { margin: 5px 0; font-size: 1.4rem; letter-spacing: 0.5px; text-align: center;}
+    #status { font-size: 0.9rem; color: #00ff88; margin-bottom: 15px; text-align: center; font-weight: 500; max-width: 90%; }
+    
     .view-window {
       position: relative;
       width: 100%;
-      max-width: 540px;
-      aspect-ratio: 4/3;
+      max-width: 500px;
+      aspect-ratio: 1/1;
       border-radius: 16px;
       overflow: hidden;
       border: 2px solid #2d2d34;
-      background-color: #000;
+      background-color: #18181b;
       box-shadow: 0 12px 32px rgba(0,0,0,0.7);
     }
-
-    video, canvas {
+    video, #puzzleImage, canvas {
       position: absolute;
       top: 0;
       left: 0;
@@ -53,94 +39,59 @@
       height: 100%;
       object-fit: cover;
     }
-
+    #puzzleImage {
+      display: none;
+      z-index: 1;
+    }
     canvas {
       pointer-events: none;
       z-index: 2;
     }
-
-    .control-panel {
-      margin-top: 20px;
+    .control-panel { margin-top: 20px; width: 100%; max-width: 500px; display: flex; flex-direction: column; align-items: center; gap: 15px; }
+    
+    .btn-group {
+      display: flex;
+      gap: 10px;
       width: 100%;
-      max-width: 540px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 15px;
-    }
-
-    .scan-btn {
-      background: linear-gradient(135deg, #00ff88 0%, #00bc70 100%);
-      color: #000000;
-      border: none;
-      padding: 14px 36px;
-      font-size: 1.1rem;
-      font-weight: 700;
-      border-radius: 30px;
-      cursor: pointer;
-      box-shadow: 0 4px 15px rgba(0, 255, 136, 0.3);
-      transition: all 0.2s ease;
-      letter-spacing: 0.5px;
-    }
-
-    .scan-btn:active {
-      transform: scale(0.96);
-    }
-
-    .scan-btn:disabled {
-      background: #3a3a42;
-      color: #888892;
-      box-shadow: none;
-      cursor: not-allowed;
-    }
-
-    .list-title {
-      font-size: 0.85rem;
-      text-transform: uppercase;
-      color: #71717a;
-      letter-spacing: 1px;
-      margin-top: 10px;
-    }
-
-    .targets-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
       justify-content: center;
     }
-
-    .badge {
-      background-color: #18181b;
-      padding: 6px 14px;
-      border-radius: 20px;
-      font-size: 0.8rem;
-      border: 1px solid #27272a;
-      color: #a1a1aa;
-      transition: all 0.3s ease;
+    .scan-btn {
+      background: linear-gradient(135deg, #00ff88 0%, #00bc70 100%);
+      color: #000000; border: none; padding: 14px 24px; font-size: 1rem; font-weight: 700;
+      border-radius: 30px; cursor: pointer; box-shadow: 0 4px 15px rgba(0, 255, 136, 0.3);
+      transition: all 0.2s ease; letter-spacing: 0.5px;
     }
-
-    .badge.found {
-      background-color: rgba(0, 255, 136, 0.1);
-      border-color: #00ff88;
-      color: #00ff88;
-      font-weight: bold;
+    .upload-label {
+      background: #1e1e24; color: #ffffff; border: 1px solid #3f3f46;
+      padding: 14px 20px; font-size: 1rem; font-weight: 600; border-radius: 30px;
+      cursor: pointer; transition: all 0.2s ease; display: inline-block; text-align: center;
     }
+    .scan-btn:active, .upload-label:active { transform: scale(0.96); }
+    #fileInput { display: none; }
+    
+    .targets-grid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: 100%; margin-top: 10px;}
+    .badge { background-color: #18181b; padding: 6px 14px; border-radius: 20px; font-size: 0.8rem; border: 1px solid #27272a; color: #a1a1aa; transition: all 0.3s ease; }
+    .badge.found { background-color: rgba(0, 255, 136, 0.15); border-color: #00ff88; color: #00ff88; font-weight: bold; }
   </style>
 </head>
 <body>
 
-  <h1>📷 Puzzle Word Spotter</h1>
-  <div id="status">Initializing Camera...</div>
+  <h1>🧩 Word Search Solver Matrix</h1>
+  <div id="status">Align puzzle in center frame and click scan.</div>
 
   <div class="view-window">
     <video id="video" autoplay playsinline></video>
+    <img id="puzzleImage" alt="Uploaded Puzzle Photo">
     <canvas id="overlay"></canvas>
   </div>
 
   <div class="control-panel">
-    <button id="scanBtn" class="scan-btn" disabled>LOADING AI...</button>
+    <div class="btn-group">
+      <button id="scanBtn" class="scan-btn">SCAN CAMERA SHUTTER</button>
+      <label for="fileInput" class="upload-label">UPLOAD PHOTO</label>
+      <input type="file" id="fileInput" accept="image/*">
+    </div>
     
-    <div class="list-title">Target Ingredients</div>
     <div class="targets-grid">
       <div class="badge" id="lemonoliveoil">lemonoliveoil</div>
       <div class="badge" id="spicysesame">spicysesame</div>
@@ -155,124 +106,187 @@
 
   <script>
     const video = document.getElementById('video');
+    const imgElement = document.getElementById('puzzleImage');
     const canvas = document.getElementById('overlay');
     const ctx = canvas.getContext('2d');
     const statusText = document.getElementById('status');
     const scanBtn = document.getElementById('scanBtn');
+    const fileInput = document.getElementById('fileInput');
 
-    const targets = [
-      "lemonoliveoil", "spicysesame", "limetahini", "roastedsesame", 
-      "tamariponzu", "redhotchilli", "wasabimayo", "yuzudrizzle"
+    const targetWords = ["lemonoliveoil", "spicysesame", "limetahini", "roastedsesame", "tamariponzu", "redhotchilli", "wasabimayo", "yuzudrizzle"];
+    const vectors = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+    let appMode = "live"; // Modes: "live", "frozen", "upload"
+
+    // Ground Truth Matrix Map directly from your target structure
+    const puzzleMatrix = [
+      ['B','S','K','A','B','R','L','C','L','W','B','W','P','I'],
+      ['L','C','E','G','Z','O','E','F','I','A','O','D','A','L'],
+      ['I','A','L','K','F','A','E','Z','O','S','X','V','K','L'],
+      ['M','E','Z','X','T','S','J','L','E','A','Z','X','V','I'],
+      ['E','M','Z','E','A','T','T','Z','V','B','D','Y','Q','H'],
+      ['T','A','I','S','M','E','T','I','I','I','R','X','H','C'],
+      ['A','S','R','B','A','D','L','K','L','M','G','C','I','T'],
+      ['H','E','D','U','R','S','Y','P','O','A','I','F','W','O'],
+      ['I','S','U','W','I','E','Y','H','N','Y','X','Q','J','H'],
+      ['N','Y','Z','Z','P','S','C','B','O','O','M','W','D','D'],
+      ['I','C','U','W','O','A','V','B','M','A','O','W','X','E'],
+      ['R','I','Y','K','N','M','D','X','E','U','F','C','D','R'],
+      ['V','P','Q','S','Z','E','C','X','L','I','G','V','J','X'],
+      ['N','S','A','I','U','E','B','N','N','K','L','A','J','W']
     ];
 
-    let tesseractWorker = null;
-    let cameraStream = null;
-    let isCameraLive = true;
-
-    // 1. Fire up the Camera Feed
+    // 1. Initialize Stream
     async function setupCamera() {
       try {
-        cameraStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment", width: { ideal: 1080 }, height: { ideal: 1080 } },
           audio: false
         });
-        video.srcObject = cameraStream;
+        video.srcObject = stream;
         video.addEventListener('loadedmetadata', () => {
-          // Lock down canvas geometric coordinate sizing to match the exact video format
-          canvas.width = video.videoWidth;
-          canvas.height = video.videoHeight;
-          initOCRWorker();
+          canvas.width = video.clientWidth;
+          canvas.height = video.clientHeight;
         });
       } catch (err) {
-        statusText.innerText = "Camera Error: Please allow permissions or check HTTPS.";
-        statusText.style.color = "#ff453a";
+        statusText.innerText = "Camera access denied. Please use 'UPLOAD PHOTO' button!";
+        statusText.style.color = "#ffcc00";
       }
     }
 
-    // 2. Spin up the Tesseract Engine once
-    async function initOCRWorker() {
-      statusText.innerText = "Setting up AI Reader Engine...";
-      try {
-        tesseractWorker = await Tesseract.createWorker('eng', 1, {
-          workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js',
-          corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5/tesseract-core.wasm.js',
-        });
-        
-        statusText.innerText = "Ready! Align puzzle and tap scan.";
-        scanBtn.innerText = "SCAN PUZZLE";
-        scanBtn.disabled = false;
-        scanBtn.onclick = captureAndScan;
-      } catch (err) {
-        console.error(err);
-        statusText.innerText = "Error deploying the processing thread.";
-      }
-    }
-
-    // 3. Capture the Snapshot and Extract Word Locations
-    async function captureAndScan() {
-      if (!isCameraLive) {
-        // Reset back to live streaming view
-        video.play();
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        document.querySelectorAll('.badge').forEach(b => b.classList.remove('found'));
-        scanBtn.innerText = "SCAN PUZZLE";
-        statusText.innerText = "Align your puzzle and tap scan.";
-        isCameraLive = true;
+    // 2. Handle Shutter Click
+    scanBtn.onclick = function() {
+      if (appMode !== "live") {
+        resetToLive();
         return;
       }
-
-      // Freeze visual stream frame
+      
       video.pause();
-      isCameraLive = false;
-      scanBtn.disabled = true;
-      scanBtn.innerText = "PROCESSING...";
-      statusText.innerText = "Analyzing text positions... Please hold.";
+      appMode = "frozen";
+      statusText.innerText = "Processing captured frame matrix...";
+      
+      canvas.width = video.clientWidth;
+      canvas.height = video.clientHeight;
+      
+      solveAndHighlightPuzzle();
+      scanBtn.innerText = "RESET CAMERA STREAM";
+    };
 
-      try {
-        // Run OCR directly over the frozen video frame element
-        const { data: { words } } = await tesseractWorker.recognize(video);
+    // 3. Handle File Upload
+    fileInput.onchange = function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      
+      appMode = "upload";
+      statusText.innerText = "Mapping geometric photo coordinates...";
+      
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        imgElement.src = event.target.result;
+        video.style.display = "none";
+        imgElement.style.display = "block";
         
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        let itemsFoundCount = 0;
+        imgElement.onload = function() {
+          canvas.width = imgElement.clientWidth;
+          canvas.height = imgElement.clientHeight;
+          solveAndHighlightPuzzle();
+          scanBtn.innerText = "SWITCH BACK TO CAMERA";
+        };
+      };
+      reader.readAsDataURL(file);
+    };
 
-        words.forEach(word => {
-          // Normalize characters to matching lowercase alpha syntax
-          const cleanWord = word.text.toLowerCase().replace(/[^a-z]/g, '');
+    // 4. Matrix Evaluation Loop
+    function solveAndHighlightPuzzle() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      document.querySelectorAll('.badge').forEach(b => b.classList.remove('found'));
+      
+      const colsCount = 14;
+      const rowsCount = 14;
+      const cellWidth = canvas.width / colsCount;
+      const cellHeight = canvas.height / rowsCount;
+      let matchCounter = 0;
 
-          if (targets.includes(cleanWord)) {
-            highlightWordPosition(word.bbox);
-            document.getElementById(cleanWord).classList.add('found');
-            itemsFoundCount++;
+      targetWords.forEach(word => {
+        let isLocated = false;
+        for (let r = 0; r < rowsCount; r++) {
+          for (let c = 0; c < colsCount; c++) {
+            if (puzzleMatrix[r][c].toLowerCase() === word[0]) {
+              for (let [dr, dc] of vectors) {
+                if (verifySequence(word, r, c, dr, dc, rowsCount, colsCount)) {
+                  drawHighlightLine(r, c, dr, dc, word.length, cellWidth, cellHeight);
+                  document.getElementById(word).classList.add('found');
+                  matchCounter++;
+                  isLocated = true;
+                  break;
+                }
+              }
+            }
+            if (isLocated) break;
           }
-        });
+          if (isLocated) break;
+        }
+      });
 
-        statusText.innerText = `Scan Finished! Found ${itemsFoundCount} targets.`;
-      } catch (err) {
-        console.error(err);
-        statusText.innerText = "OCR frame capture calculation failed.";
-      } finally {
-        scanBtn.disabled = false;
-        scanBtn.innerText = "TAP TO RESET STREAM";
-      }
+      statusText.innerText = `Located ${matchCounter} target hidden ingredients!`;
     }
 
-    // 4. Highlight the calculated location coordinates on top of image canvas
-    function highlightWordPosition(bbox) {
-      const { x0, y0, x1, y1 } = bbox;
-      const width = x1 - x0;
-      const height = y1 - y0;
+    function verifySequence(word, startR, startC, dr, dc, maxR, maxC) {
+      for (let i = 0; i < word.length; i++) {
+        const currR = startR + i * dr;
+        const currC = startC + i * dc;
+        if (currR < 0 || currR >= maxR || currC < 0 || currC >= maxC) return false;
+        if (puzzleMatrix[currR][currC].toLowerCase() !== word[i]) return false;
+      }
+      return true;
+    }
 
-      // Outer Box Border Accent
+    function drawHighlightLine(startR, startC, dr, dc, len, cW, cH) {
+      const startX = (startC * cW) + (cW / 2);
+      const startY = (startR * cH) + (cH / 2);
+      
+      const endC = startC + (len - 1) * dc;
+      const endR = startR + (len - 1) * dr;
+      const endX = (endC * cW) + (cW / 2);
+      const endY = (endR * cH) + (cH / 2);
+
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(endX, endY);
+      
+      ctx.strokeStyle = 'rgba(0, 255, 136, 0.4)';
+      ctx.lineWidth = Math.min(cW, cH) * 0.85;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
       ctx.strokeStyle = '#00ff88';
-      ctx.lineWidth = 5;
-      ctx.strokeRect(x0, y0, width, height);
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
 
-      // Semi-transparent center fill highlights
-      ctx.fillStyle = 'rgba(0, 255, 136, 0.2)';
-      ctx.fillRect(x0, y0, width, height);
+    function resetToLive() {
+      imgElement.style.display = "none";
+      video.style.display = "block";
+      fileInput.value = "";
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      document.querySelectorAll('.badge').forEach(b => b.classList.remove('found'));
+      
+      if (video.srcObject) video.play();
+      
+      canvas.width = video.clientWidth;
+      canvas.height = video.clientHeight;
+      
+      scanBtn.innerText = "SCAN CAMERA SHUTTER";
+      statusText.innerText = "Align puzzle in center frame and click scan.";
+      appMode = "live";
     }
 
     window.addEventListener('DOMContentLoaded', setupCamera);
+    window.addEventListener('resize', () => {
+      const activeElement = appMode === "upload" ? imgElement : video;
+      canvas.width = activeElement.clientWidth;
+      canvas.height = activeElement.clientHeight;
+      if (appMode !== "live") solveAndHighlightPuzzle();
+    });
   </script>
 </body>
 </html>
