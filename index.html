@@ -7,7 +7,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       margin: 0;
       padding: 20px;
       background-color: #121212;
@@ -16,20 +16,8 @@
       flex-direction: column;
       align-items: center;
     }
-
-    h1 {
-      margin-bottom: 5px;
-      font-size: 1.5rem;
-      text-align: center;
-    }
-
-    #status {
-      font-size: 0.9rem;
-      color: #aaaaaa;
-      margin-bottom: 20px;
-      min-height: 20px;
-    }
-
+    h1 { margin-bottom: 5px; font-size: 1.5rem; text-align: center; }
+    #status { font-size: 0.9rem; color: #00ff80; margin-bottom: 20px; min-height: 20px; font-weight: bold;}
     .container {
       position: relative;
       width: 100%;
@@ -40,22 +28,8 @@
       box-shadow: 0 8px 24px rgba(0,0,0,0.5);
       background-color: #000;
     }
-
-    video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    canvas {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none; /* Allows clicks to pass through if needed */
-    }
-
+    video { width: 100%; height: 100%; object-fit: cover; }
+    canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
     .targets-list {
       margin-top: 20px;
       max-width: 640px;
@@ -64,35 +38,41 @@
       gap: 8px;
       justify-content: center;
     }
-
     .target-badge {
       background-color: #2a2a2a;
       padding: 6px 12px;
       border-radius: 16px;
       font-size: 0.85rem;
       border: 1px solid #444;
+      transition: all 0.3s ease;
+    }
+    .found {
+      background-color: #004d26;
+      border-color: #00ff80;
+      color: #00ff80;
+      text-decoration: line-through;
     }
   </style>
 </head>
 <body>
 
   <h1>🔍 Word Puzzle Scanner</h1>
-  <div id="status">Initializing camera...</div>
+  <div id="status">Starting camera...</div>
 
   <div class="container">
     <video id="video" autoplay playsinline></video>
     <canvas id="overlay"></canvas>
   </div>
 
-  <div class="targets-list">
-    <div class="target-badge">lemonoliveoil</div>
-    <div class="target-badge">spicysesame</div>
-    <div class="target-badge">limetahini</div>
-    <div class="target-badge">roastedsesame</div>
-    <div class="target-badge">tamariponzu</div>
-    <div class="target-badge">redhotchilli</div>
-    <div class="target-badge">wasabimayo</div>
-    <div class="target-badge">yuzudrizzle</div>
+  <div class="targets-list" id="badgesContainer">
+    <div class="target-badge" id="lemonoliveoil">lemonoliveoil</div>
+    <div class="target-badge" id="spicysesame">spicysesame</div>
+    <div class="target-badge" id="limetahini">limetahini</div>
+    <div class="target-badge" id="roastedsesame">roastedsesame</div>
+    <div class="target-badge" id="tamariponzu">tamariponzu</div>
+    <div class="target-badge" id="redhotchilli">redhotchilli</div>
+    <div class="target-badge" id="wasabimayo">wasabimayo</div>
+    <div class="target-badge" id="yuzudrizzle">yuzudrizzle</div>
   </div>
 
   <script>
@@ -101,100 +81,94 @@
     const ctx = canvas.getContext('2d');
     const statusText = document.getElementById('status');
 
-    // List of target words to find
     const targets = [
       "lemonoliveoil", "spicysesame", "limetahini", "roastedsesame", 
       "tamariponzu", "redhotchilli", "wasabimayo", "yuzudrizzle"
     ];
 
-    let worker = null;
-    let isProcessing = false;
+    let tesseractWorker = null;
+    let isActive = false;
 
-    // 1. Initialize Tesseract Worker
+    // 1. Initialize Tesseract Worker ONCE and keep it alive
     async function initOCR() {
-      statusText.innerText = "Loading AI Text Recognition...";
-      worker = await Tesseract.createWorker('eng');
-      statusText.innerText = "Scanner Ready. Point at puzzle.";
-      startScanningLoop();
+      statusText.innerText = "Loading AI Text Recognition Model (takes ~5s)...";
+      try {
+        // Explicitly set paths for smooth GitHub Pages deployment
+        tesseractWorker = await Tesseract.createWorker('eng', 1, {
+          workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js',
+          corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5/tesseract-core.wasm.js',
+        });
+        
+        statusText.innerText = "Scanner Ready! Point camera at puzzle.";
+        isActive = true;
+        scanLoop();
+      } catch (err) {
+        console.error(err);
+        statusText.innerText = "Failed to load OCR Engine.";
+      }
     }
 
-    // 2. Start Camera Feed
+    // 2. Continuous Scanning Frame Loop
+    async function scanLoop() {
+      if (!isActive) return;
+
+      // Draw clear overlay initially
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      try {
+        // Look directly at the live video frame
+        const { data: { words } } = await tesseractWorker.recognize(video);
+        
+        ctx.clearRect(0, 0, canvas.width, canvas.height); // clear again before redraw
+
+        words.forEach(word => {
+          // Standardize found text
+          const cleanWord = word.text.toLowerCase().replace(/[^a-z]/g, '');
+
+          if (targets.includes(cleanWord)) {
+            // Draw Highlight
+            highlightWord(word.bbox);
+            // Cross off badge at the bottom
+            document.getElementById(cleanWord).classList.add('found');
+          }
+        });
+      } catch (e) {
+        console.error("Scanning frame error:", e);
+      }
+
+      // Instead of setInterval, call next frame immediately after previous completes
+      setTimeout(scanLoop, 500);
+    }
+
+    // 3. Draw Bounding Boxes
+    function highlightWord(bbox) {
+      const { x0, y0, x1, y1 } = bbox;
+      ctx.strokeStyle = 'rgba(0, 255, 128, 0.9)'; // Neon green
+      ctx.lineWidth = 6;
+      ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.fillStyle = 'rgba(0, 255, 128, 0.15)';
+      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    }
+
+    // 4. Fire up the Camera Feed
     async function setupCamera() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { 
-            facingMode: "environment", // Use back camera on phones
-            width: { ideal: 1280 },
-            height: { ideal: 720 }
-          },
+          video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false
         });
         video.srcObject = stream;
-        
         video.addEventListener('loadedmetadata', () => {
-          // Adjust canvas internal dimensions to match actual video feed size
           canvas.width = video.videoWidth;
           canvas.height = video.videoHeight;
           initOCR();
         });
       } catch (err) {
-        console.error("Camera access error: ", err);
-        statusText.innerText = "Error: Camera access denied or unsupported.";
+        statusText.innerText = "Camera error: Please grant camera permissions.";
         statusText.style.color = "#ff4444";
       }
     }
 
-    // 3. Continuous Scanning Loop
-    function startScanningLoop() {
-      setInterval(async () => {
-        if (isProcessing) return; // Skip frame if previous frame is still processing
-        
-        isProcessing = true;
-        statusText.innerText = "Scanning... 🔍";
-
-        try {
-          // Tell Tesseract to look directly at our video element
-          const { data: { words } } = await worker.recognize(video);
-          
-          // Clear previous highlights
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-          words.forEach(word => {
-            // Strip out non-alphabetic characters and convert to lower case
-            // This catches "Lemon, Olive Oil" or "roastedsesame!" as clean matches
-            const cleanWord = word.text.toLowerCase().replace(/[^a-z]/g, '');
-
-            if (targets.includes(cleanWord)) {
-              highlightWord(word.bbox);
-            }
-          });
-          
-          statusText.innerText = "Scanner Active";
-        } catch (error) {
-          console.error("OCR Error:", error);
-        } finally {
-          isProcessing = false;
-        }
-      }, 1500); // Scans once every 1.5 seconds to prevent browser lag
-    }
-
-    // 4. Draw Highlight Box
-    function highlightWord(bbox) {
-      const { x0, y0, x1, y1 } = bbox;
-      const width = x1 - x0;
-      const height = y1 - y0;
-
-      // Draw outer glowing neon border
-      ctx.strokeStyle = 'rgba(0, 255, 128, 0.9)'; // Neon green
-      ctx.lineWidth = 6;
-      ctx.strokeRect(x0, y0, width, height);
-
-      // Draw semi-transparent background fill
-      ctx.fillStyle = 'rgba(0, 255, 128, 0.2)';
-      ctx.fillRect(x0, y0, width, height);
-    }
-
-    // Run setup on load
     window.addEventListener('DOMContentLoaded', setupCamera);
   </script>
 </body>
